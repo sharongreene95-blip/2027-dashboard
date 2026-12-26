@@ -3,7 +3,7 @@
 import { Disclosure, plural } from "@/components/ui";
 import { updateItem } from "@/data/actions";
 import { useDashboard } from "@/data/provider";
-import { longDay, shortWeekday, timeLabel } from "@/lib/dates";
+import { addDays, longDay, shortDate, shortWeekday, timeLabel } from "@/lib/dates";
 import { findConflicts, isFullDay } from "@/lib/planner";
 import { previewBlocks } from "@/lib/reset";
 import { SimplifyList } from "../planner/simplify";
@@ -11,15 +11,21 @@ import type { StepProps } from "./reset-panel";
 import { useWeekPlan } from "./use-week-plan";
 
 export function PreviewStep({ week }: StepProps) {
-  const { store } = useDashboard();
-  const { items, events, days } = useWeekPlan(week);
-  const blocks = previewBlocks(items, events);
+  const { store, data, today } = useDashboard();
+  const oldest = data.calendars.map((c) => c.imported_on).sort()[0];
+  const { items, events, outside, days } = useWeekPlan(week);
+  const blocks = [...previewBlocks(items, events), ...outside];
   const conflicts = findConflicts(blocks);
   const untimed = items.filter((i) => i.decision === "approved" && i.start_min === null);
   const planned = new Map(items.map((i) => [i.id, i]));
   return (
     <div className="stack">
       {!blocks.length && <p className="muted">Nothing is planned yet.</p>}
+      {oldest && oldest < addDays(today, -6) && (
+        <p className="muted small">
+          Your calendar copy is from {shortDate(oldest)}. Import it again under Preferences to include anything newer.
+        </p>
+      )}
       {untimed.length > 0 && (
         <p className="heads-up">
           {plural(untimed.length, "choice has", "choices have")} no time yet, so {untimed.length === 1 ? "it" : "they"} won’t be added:{" "}

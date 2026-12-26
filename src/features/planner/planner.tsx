@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useDashboard } from "@/data/provider";
 import type { PlannerEvent } from "@/data/schema";
+import { allDayBlocks, timedBlocks } from "@/lib/calendar/blocks";
 import { addDays, weekDays, weekLabel, weekStart } from "@/lib/dates";
 import { EventEditor, type EditorTarget } from "./event-editor";
 import { SimplifyPanel } from "./simplify";
@@ -55,6 +56,8 @@ export function Planner() {
         key={`${view}-${week}`}
         days={days}
         events={events}
+        outside={timedBlocks(data.calendars, days)}
+        allDay={allDayBlocks(data.calendars, days)}
         onAdd={(date, start_min) => setEditing({ date, start_min })}
         onOpen={(event: PlannerEvent) => setEditing(event)}
       />

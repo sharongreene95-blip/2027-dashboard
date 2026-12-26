@@ -10,6 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useOfflineApp } from "@/components/use-offline-app";
 import { Gate, type GateState } from "@/features/gate/gate";
 import { localDay } from "@/lib/dates";
 import { type GitHubAccess, gitHubRemote } from "./github";
@@ -106,6 +107,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     setAccess(null);
     setGate("locked");
   }, []);
+
+  useOfflineApp(session === null);
 
   if (!session) {
     return <Gate state={gate} onCreate={create} onUnlock={unlock} onErase={erase} />;

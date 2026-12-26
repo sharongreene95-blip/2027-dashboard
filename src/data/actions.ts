@@ -9,6 +9,7 @@ import type {
   Draft,
   Feedback,
   Habit,
+  ImportedCalendar,
   MealPlan,
   MonthlyGoal,
   MonthlyReview,
@@ -69,6 +70,11 @@ export function saveFeedback(store: Store, feedback: Draft<"feedback">): Feedbac
 
 export function saveMeals(store: Store, week: string, meals: PlannedMeal[]): MealPlan {
   return store.insert("meal_plans", { week_start: week, meals }, stableId("meal_plan", week));
+}
+
+/** Replaces the earlier copy of a calendar with the same name. */
+export function saveCalendar(store: Store, calendar: Draft<"calendars">): ImportedCalendar {
+  return store.insert("calendars", calendar, stableId("calendar", calendar.name.toLowerCase()));
 }
 
 export function addArea(store: Store, year: number, name: string, sort: number): AnnualArea {

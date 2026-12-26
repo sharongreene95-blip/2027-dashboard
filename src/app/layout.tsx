@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "A calm weekly planner and monthly goals.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
+  appleWebApp: { capable: true, title: "2027", statusBarStyle: "default" },
+  icons: { apple: `${process.env.BASE_PATH ?? ""}/apple-touch-icon.png`, icon: `${process.env.BASE_PATH ?? ""}/icon-192.png` },
 };
 
 export const viewport: Viewport = { themeColor: "#f7f5f0", viewportFit: "cover" };
@@ -20,6 +22,8 @@ const POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "connect-src 'self' https://api.github.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

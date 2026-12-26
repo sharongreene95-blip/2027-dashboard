@@ -5,7 +5,8 @@ import { updateEvent } from "@/data/actions";
 import { useDashboard } from "@/data/provider";
 import type { PlannerEvent } from "@/data/schema";
 import { hourLabel, localMinute, longDay, shortWeekday, timeLabel } from "@/lib/dates";
-import { endOf, isQuick, placeBlocks, timeRange } from "@/lib/planner";
+import type { CalendarBlock } from "@/lib/calendar/blocks";
+import { type Block, endOf, isQuick, placeBlocks, timeRange } from "@/lib/planner";
 
 const HOUR_PX = 60;
 const SNAP_MIN = 15;
@@ -20,11 +21,16 @@ interface Drag {
 export function TimeGrid({
   days,
   events,
+  outside,
+  allDay,
   onAdd,
   onOpen,
 }: {
   days: string[];
   events: PlannerEvent[];
+  /** From imported calendars: shown, but never changed here. */
+  outside: CalendarBlock[];
+  allDay: CalendarBlock[];
   onAdd: (date: string, startMin: number) => void;
   onOpen: (event: PlannerEvent) => void;
 }) {
@@ -35,13 +41,14 @@ export function TimeGrid({
   const now = useMinute();
 
   // Hours outside the usual day appear only when something is there.
-  const from = Math.floor(Math.min(prefs.day_start, ...events.map((e) => e.start_min)) / 60);
-  const to = Math.ceil(Math.max(prefs.day_end, ...events.map(endOf)) / 60);
+  const everything: Block[] = [...events, ...outside];
+  const from = Math.floor(Math.min(prefs.day_start, ...everything.map((e) => e.start_min)) / 60);
+  const to = Math.ceil(Math.max(prefs.day_end, ...everything.map(endOf)) / 60);
   const hours = Array.from({ length: to - from }, (_, i) => (from + i) * 60);
   const top = (minute: number) => ((minute - from * 60) / 60) * HOUR_PX;
 
   const hasToday = days.includes(today);
-  const firstLook = hasToday ? now : Math.min(...events.map((e) => e.start_min), 8 * 60);
+  const firstLook = hasToday ? now : Math.min(...everything.map((e) => e.start_min), 8 * 60);
   const initialTop = useRef(top(firstLook - 60));
   useLayoutEffect(() => {
     scroller.current!.scrollTop = Math.max(0, initialTop.current);
@@ -106,6 +113,22 @@ export function TimeGrid({
             ))}
           </div>
         )}
+        {allDay.length > 0 && (
+          <div className="grid-all-day" role="group" aria-label="All day, from your calendar">
+            <span>All day</span>
+            {days.map((day) => (
+              <div key={day}>
+                {allDay
+                  .filter((e) => e.date === day)
+                  .map((e) => (
+                    <p key={e.id} title={`${e.title}, from ${e.calendar}`}>
+                      {e.title}
+                    </p>
+                  ))}
+              </div>
+            ))}
+          </div>
+        )}
         <div className="grid-body" style={{ height: hours.length * HOUR_PX }}>
           <div className="grid-hours" aria-hidden>
             {hours.map((h) => (
@@ -131,26 +154,48 @@ export function TimeGrid({
                 {day === today && now >= from * 60 && now < to * 60 && (
                   <div className="now" style={{ top: top(now) }} aria-hidden />
                 )}
-                {placeBlocks(shown.filter((e) => e.date === day)).map(({ block, lane, lanes }) => (
-                  <EventBlock
-                    key={block.id}
-                    event={block}
-                    dragging={drag?.event.id === block.id}
-                    style={{
-                      top: top(block.start_min),
-                      height: Math.max(20, (block.duration_min / 60) * HOUR_PX) - 2,
-                      left: `${(lane / lanes) * 100}%`,
-                      width: `calc(${100 / lanes}% - 3px)`,
-                    }}
-                    onPointerDown={(e) => startDrag(e, block)}
-                    onOpen={() => onOpen(events.find((e) => e.id === block.id)!)}
-                    onDone={(done) => store.update("events", block.id, { done })}
-                  />
-                ))}
+                {placeBlocks([...shown, ...outside].filter((e) => e.date === day)).map(({ block, lane, lanes }) => {
+                  const style = {
+                    top: top(block.start_min),
+                    height: Math.max(20, (block.duration_min / 60) * HOUR_PX) - 2,
+                    left: `${(lane / lanes) * 100}%`,
+                    width: `calc(${100 / lanes}% - 3px)`,
+                  };
+                  return block.category === "calendar" ? (
+                    <OutsideBlock key={block.id} block={block} style={style} />
+                  ) : (
+                    <EventBlock
+                      key={block.id}
+                      event={block}
+                      dragging={drag?.event.id === block.id}
+                      style={style}
+                      onPointerDown={(e) => startDrag(e, block)}
+                      onOpen={() => onOpen(events.find((e) => e.id === block.id)!)}
+                      onDone={(done) => store.update("events", block.id, { done })}
+                    />
+                  );
+                })}
               </div>
             ))}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** No checkbox, no dragging and no editor: this belongs to another calendar. */
+function OutsideBlock({ block, style }: { block: CalendarBlock; style: React.CSSProperties }) {
+  return (
+    <div className="block-slot" style={style}>
+      <div className="block block-calendar" title={`${block.title}, ${timeRange(block)}, from ${block.calendar}`}>
+        <span className="block-name">
+          {block.title}
+          {block.duration_min >= 45 && <small aria-hidden>{timeLabel(block.start_min)}</small>}
+          <span className="sr-only">
+            , {timeRange(block)}, from {block.calendar}, read-only
+          </span>
+        </span>
       </div>
     </div>
   );

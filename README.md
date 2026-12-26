@@ -17,7 +17,7 @@ Repeat steps 3 and 4 on each device. A key lasts up to a year; when it expires, 
 
 - **Login code:** everything saved in the browser is encrypted with a key that only your code unlocks. The code can't be recovered. If you forget it, clear the device and connect again. Longer codes are much harder to guess.
 - **In GitHub:** data is stored as readable JSON in your private repository. Anyone with access to that repository can read it. The app refuses to use a public one.
-- **Offline:** changes are saved on the device first and sent when there is a connection. Opening the app for the first time, or after the browser closed it, still needs a connection for now.
+- **Offline:** changes are saved on the device first and sent when there is a connection. After the first visit the app also opens without a connection.
 - **Two devices:** edits to different details are merged. If both changed the same detail, the app shows both versions and you choose.
 - **Backups:** every sync is a commit, so the data repository keeps its full history. You can also save and restore a file under **Preferences → Backup**.
 
@@ -29,6 +29,20 @@ Meals stay in their own section and never become calendar events. The app doesn�
 
 The coach gives general fitness guidance, not medical advice.
 
+## Put it on a phone
+
+On an iPhone, open the app in Safari, select **Share → Add to Home Screen**, then open it from the new icon and connect there. The icon keeps its own storage, separate from Safari.
+
+New versions download in the background and take over the next time the login screen shows, so nothing changes while you're using the app.
+
+## Google Calendar
+
+The app shows a **copy** of a calendar that you import from a file under **Preferences → Google Calendar**. It has no live connection and no way to change the calendar. Importing again replaces the copy. It keeps event names and times only, from last month to a year ahead.
+
+## Publish a change
+
+Push to `main`. The **Check and publish** workflow runs every check, then updates the site. If a check fails, the published app stays as it was. To go back to an earlier version, revert the commit and push.
+
 ## Work on the code
 
 Needs Node 22 or later.
@@ -37,7 +51,7 @@ Needs Node 22 or later.
 npm install
 npm run dev         # http://localhost:3000
 npm test            # planning rules, sync and encryption
-npm run build       # static site in out/
+npm run build       # static site in out/, with its offline copy (sw.js)
 npm run test:e2e    # browser tests against out/, with a stand-in for GitHub
 ```
 
@@ -47,6 +61,7 @@ npm run test:e2e    # browser tests against out/, with a stand-in for GitHub
 | `src/lib` | Planning rules with no screen or storage: dates, layout, Sunday Reset, score |
 | `src/lib/coach` | How the coach writes plans and answers feedback, and its movement library |
 | `src/lib/meals` | Meal ideas, starter meals and grocery math |
+| `src/lib/calendar` | Reads calendar files |
 | `src/data` | Tables, on-device storage, encryption and sync |
 | `src/components` | Shared controls |
 
@@ -57,4 +72,4 @@ npm run test:e2e    # browser tests against out/, with a stand-in for GitHub
 - [x] **1.** Annual areas, monthly goals, weekly planner, Sunday Reset, daily check-in
 - [x] **2.** Fitness Coach, weekly check-ins, progress history, suggestions
 - [x] **3.** Meal planning, recipes, groceries
-- [ ] **4.** Read-only calendar import, home screen install, full offline start
+- [x] **4.** Read-only calendar import, home screen install, full offline start

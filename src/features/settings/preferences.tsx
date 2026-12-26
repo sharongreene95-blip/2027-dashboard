@@ -8,6 +8,7 @@ import { useDashboard } from "@/data/provider";
 import type { DailyItem, Patch } from "@/data/schema";
 import { MIN_CODE_LENGTH } from "@/data/vault";
 import { CodeField } from "@/features/gate/gate";
+import { Calendars } from "@/features/calendar/calendars";
 import { fromTimeInput, hourLabel, toTimeInput } from "@/lib/dates";
 import { ConnectForm } from "./connect";
 
@@ -20,7 +21,7 @@ const DAILY: { value: DailyItem; label: string }[] = [
 ];
 
 export function PreferencesPanel() {
-  const { store, prefs, snapshot, access, lock, connect, eraseThisDevice } = useDashboard();
+  const { store, data, prefs, snapshot, access, lock, connect, eraseThisDevice } = useDashboard();
   const save = (patch: Patch<"preferences">) => savePreferences(store, patch);
   const unsentWarning = snapshot.unsent
     ? `${plural(snapshot.unsent, "change")} on this device ${snapshot.unsent === 1 ? "hasn’t" : "haven’t"} synced and will be lost. `
@@ -64,6 +65,13 @@ export function PreferencesPanel() {
             }}
           />
         </label>
+      </Disclosure>
+
+      <Disclosure
+        title="Google Calendar"
+        summary={data.calendars.length ? "Imported copy, read-only" : "Not imported"}
+      >
+        <Calendars />
       </Disclosure>
 
       <Disclosure title="Sync" summary={access ? access.repo : "Only on this device"}>

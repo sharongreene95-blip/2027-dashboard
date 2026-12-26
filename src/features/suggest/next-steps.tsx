@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useDashboard } from "@/data/provider";
+import { timedBlocks } from "@/lib/calendar/blocks";
 import { localMinute, monthOf, resetWeek, timeLabel } from "@/lib/dates";
 import { type Energy, freeStart, nextSteps, NO_TWEAK, type Tweak } from "@/lib/suggest";
 import { dislikedIdeas, IdeaList } from "./idea-list";
@@ -58,7 +59,7 @@ export function NextSteps() {
               : {
                   label: "Add to today",
                   run: () => {
-                    const start = freeStart(todays, Math.max(localMinute(), prefs.day_start), prefs.day_end, idea.minutes);
+                    const start = freeStart([...todays, ...timedBlocks(data.calendars, [today])], Math.max(localMinute(), prefs.day_start), prefs.day_end, idea.minutes);
                     if (start === null) return setAdded({ ...added, [idea.key]: "No free time left today. That’s an answer too." });
                     store.insert("events", { title: idea.title, category: "personal", date: today, start_min: start, duration_min: idea.minutes });
                     setAdded({ ...added, [idea.key]: `Added at ${timeLabel(start)}.` });

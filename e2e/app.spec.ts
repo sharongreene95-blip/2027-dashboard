@@ -7,8 +7,10 @@ const NOW = new Date("2027-01-04T01:00:00Z");
 const DESKTOP = { width: 1360, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
-async function newDevice(browser: Browser, github: FakeGitHub, viewport = DESKTOP) {
-  const context = await browser.newContext({ viewport, hasTouch: viewport === PHONE });
+async function newDevice(browser: Browser, github: FakeGitHub, viewport = DESKTOP, offlineApp = false) {
+  // A service worker would hide requests from the stand-in, so only its own test uses it.
+  const serviceWorkers = offlineApp ? "allow" : "block";
+  const context = await browser.newContext({ viewport, hasTouch: viewport === PHONE, serviceWorkers });
   await github.attach(context);
   const page = await context.newPage();
   const errors: string[] = [];
@@ -341,5 +343,86 @@ test("meals become a grocery list, and never reach the planner", async ({ browse
   await expect(page.getByRole("region", { name: "Weekly planner" }).getByRole("checkbox")).toHaveCount(0);
   expect(github.rows("events")).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+  expect(errors).toEqual([]);
+});
+
+test("the app opens and saves without a connection", async ({ browser }) => {
+  const { page, errors, context } = await newDevice(browser, new FakeGitHub(), PHONE, true);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByLabel("Code").fill(CODE);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await addEvent(page, "Made offline");
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.getByLabel("Code").fill(CODE);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("button", { name: /^Made offline/ })).toBeVisible();
+  // The calendar reader is loaded only when used, so check that it is in the offline copy too.
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Preferences" }).click();
+  await page.getByRole("button", { name: /^Google Calendar/ }).click();
+  await page.getByLabel("Calendar file").setInputFiles({ name: "Home.ics", mimeType: "text/calendar", buffer: Buffer.from(CALENDAR) });
+  await expect(page.getByText("Imported 2 events from 1 calendar.")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+const CALENDAR = `BEGIN:VCALENDAR
+VERSION:2.0
+X-WR-CALNAME:Family
+BEGIN:VEVENT
+UID:1
+SUMMARY:School concert
+DTSTART:20270106T010000Z
+DTEND:20270106T020000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:2
+SUMMARY:No school
+DTSTART;VALUE=DATE:20270108
+DTEND;VALUE=DATE:20270109
+END:VEVENT
+END:VCALENDAR`;
+
+test("an imported calendar is shown, read-only, and used to spot conflicts", async ({ browser }) => {
+  const github = new FakeGitHub();
+  const { page, errors } = await newDevice(browser, github);
+  await connect(page, github);
+  const open = (name: string) => page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name }).click();
+  await open("Preferences");
+  await page.getByRole("button", { name: /^Google Calendar Not imported/ }).click();
+  const file = (text: string) => page.getByLabel("Calendar file").setInputFiles({ name: "x.ics", mimeType: "text/calendar", buffer: Buffer.from(text) });
+  await file("not a calendar");
+  await expect(page.getByText(/isn’t a calendar this app can read/)).toBeVisible();
+  await file(CALENDAR);
+  await expect(page.getByText("Imported 2 events from 1 calendar.")).toBeVisible();
+  // Importing again replaces the copy instead of adding to it.
+  await file(CALENDAR.replace("School concert", "Spring concert"));
+  await expect.poll(() => JSON.stringify(github.rows("calendars").map((c) => c.events)), { timeout: 10_000 }).toContain("Spring concert");
+  expect(github.rows("calendars")).toHaveLength(1);
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Next week" }).click();
+  const tuesday = page.getByRole("group", { name: "Tuesday, January 5" });
+  await expect(tuesday.getByText("Spring concert")).toBeVisible();
+  await expect(tuesday.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "All day, from your calendar" })).toContainText("No school");
+
+  await open("Fitness Coach");
+  await page.getByRole("button", { name: /^Your own workouts/ }).click();
+  await page.getByLabel("Add a workout").fill("Easy run");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Close" }).click();
+  await open("Sunday Reset");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Approve Easy run" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: /^Easy run/ }).click();
+  await page.getByRole("group", { name: "Day for Easy run" }).getByRole("button", { name: "Tue" }).click();
+  await page.getByLabel("Tue", { exact: true }).fill("17:15");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText(/Spring concert \(5:00 PM\) overlaps Easy run \(5:15 PM\)/)).toBeVisible();
   expect(errors).toEqual([]);
 });

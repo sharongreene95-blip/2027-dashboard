@@ -58,7 +58,9 @@ export function findConflicts(blocks: Block[]): [Block, Block][] {
       if (b.date !== a.date || b.start_min >= endOf(a)) break;
       const together =
         a.category === "habit" && b.category === "habit" && a.start_min === b.start_min;
-      if (!together) found.push([a, b]);
+      // Two outside events are not this app's to sort out.
+      const outside = a.category === "calendar" && b.category === "calendar";
+      if (!together && !outside) found.push([a, b]);
     }
   });
   return found;

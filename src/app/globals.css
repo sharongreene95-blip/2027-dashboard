@@ -179,6 +179,12 @@ legend { padding: 0; font-size: 0.88rem; color: var(--soft); }
 .block-other { --fill: var(--yellow); --edge: #d3c48b; }
 .block-habit { --fill: var(--sage); --edge: #a9bfa0; }
 .block-workout { --fill: var(--lavender); --edge: #b6abcc; }
+.block-calendar { --fill: var(--card); --edge: var(--line-strong); }
+.block.block-calendar { border: 1px solid var(--line-strong); border-left-width: 3px; color: var(--soft); cursor: default; }
+.grid-all-day { display: grid; grid-template-columns: var(--hours) repeat(var(--days), 1fr); border-bottom: 1px solid var(--line); font-size: 0.75rem; color: var(--soft); }
+.grid-all-day > * { padding: 0.25rem 4px; min-width: 0; }
+.grid-all-day > :first-child { position: sticky; left: 0; background: var(--card); text-align: right; padding-right: 8px; }
+.grid-all-day p { border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 4px; margin-bottom: 2px; overflow-wrap: anywhere; }
 .block { position: absolute; inset: 0 0 auto; height: 100%; display: flex; align-items: flex-start; gap: 4px; padding: 1px 4px; border-radius: 5px; background: var(--fill); border-left: 3px solid var(--edge); overflow: hidden; font-size: 0.8rem; line-height: 16px; }
 .block-slot { position: absolute; z-index: 1; margin: 1px; container-type: inline-size; }
 .block-slot:has([data-dragging="true"]) { z-index: 5; }

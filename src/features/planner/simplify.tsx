@@ -5,6 +5,7 @@ import { Check, Panel, plural } from "@/components/ui";
 import { useNotice } from "@/components/undo";
 import { removeEvent, restoreEvent } from "@/data/actions";
 import { useDashboard } from "@/data/provider";
+import { timedBlocks } from "@/lib/calendar/blocks";
 import { shortWeekday, timeLabel, weekDays } from "@/lib/dates";
 import { type Block, simplifyIdeas } from "@/lib/planner";
 
@@ -59,7 +60,7 @@ export function SimplifyPanel({ week, onClose }: { week: string; onClose: () => 
   return (
     <Panel title="Simplify my week" size="small" onClose={onClose}>
       <SimplifyList
-        blocks={left}
+        blocks={[...left, ...timedBlocks(data.calendars, days)]}
         onDrop={(ids) => {
           const dropped = left.filter((e) => ids.includes(e.id));
           dropped.forEach((e) => removeEvent(store, e));

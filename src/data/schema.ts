@@ -190,6 +190,21 @@ export interface GroceryItem extends Base {
 export interface PantryItem extends Base {
   name: string;
 }
+export interface ImportedEvent {
+  title: string;
+  date: string;
+  start_min: number;
+  /** 0 for something that lasts all day. */
+  duration_min: number;
+}
+/** A read-only copy of a calendar, from a file the person exported. */
+export interface ImportedCalendar extends Base {
+  name: string;
+  imported_on: string;
+  /** Repeating events are copied up to this day. */
+  through: string;
+  events: ImportedEvent[];
+}
 export type FeedbackReason = "too_hard" | "too_long" | "short_on_time" | "dislike";
 /** What the person told the coach. Later plans and suggestions take it into account. */
 export interface Feedback extends Base {
@@ -259,6 +274,7 @@ export interface Tables {
   meal_plans: MealPlan;
   grocery_items: GroceryItem;
   pantry_items: PantryItem;
+  calendars: ImportedCalendar;
 }
 export type TableName = keyof Tables;
 export type Row = Tables[TableName];
@@ -378,6 +394,7 @@ export const BLANK: { [T in TableName]: Draft<T> } = {
   meal_plans: { week_start: "", meals: [] },
   grocery_items: { name: "", amount: "", checked: false },
   pantry_items: { name: "" },
+  calendars: { name: "", imported_on: "", through: "", events: [] },
 };
 
 export const TABLES = Object.keys(BLANK) as TableName[];
