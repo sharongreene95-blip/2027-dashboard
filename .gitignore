@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+.env*
+.DS_Store
+# Personal data never belongs in this repository.
+*backup*.json
+starter*.json

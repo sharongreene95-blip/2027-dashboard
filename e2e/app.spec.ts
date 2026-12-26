@@ -1,0 +1,235 @@
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { FakeGitHub } from "./fake-github";
+
+const CODE = "calm-river-9";
+// Sunday, January 3, 2027, 5:00 PM in Los Angeles.
+const NOW = new Date("2027-01-04T01:00:00Z");
+const DESKTOP = { width: 1360, height: 900 };
+const PHONE = { width: 390, height: 844 };
+
+async function newDevice(browser: Browser, github: FakeGitHub, viewport = DESKTOP) {
+  const context = await browser.newContext({ viewport, hasTouch: viewport === PHONE });
+  await github.attach(context);
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // The browser logs every failed request, including the ones these tests cause.
+  page.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(m.text());
+  });
+  await page.clock.install({ time: NOW });
+  await page.goto("/");
+  await page.getByLabel("Code", { exact: true }).fill(CODE);
+  await page.getByLabel("Code again").fill(CODE);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Sunday, January 3/ })).toBeVisible();
+  return { page, errors, context };
+}
+
+async function connect(page: Page, github: FakeGitHub, key = github.token) {
+  await page.getByRole("button", { name: /Set up sync/ }).first().click();
+  await page.getByLabel("Data repository").fill(`https://github.com/${github.repo}`);
+  await page.getByLabel("Key").fill(key);
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+}
+
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
+
+async function addEvent(page: Page, name: string) {
+  await page.getByRole("button", { name: "Add event" }).click();
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Save" }).click();
+}
+
+test("the login code protects what is saved", async ({ browser }) => {
+  const github = new FakeGitHub();
+  const { page, errors } = await newDevice(browser, github);
+  await addEvent(page, "Secret appointment");
+  await expect(page.getByRole("button", { name: /Secret appointment/ })).toBeVisible();
+  await page.waitForTimeout(300);
+
+  const stored = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => {
+      const r = indexedDB.open("dashboard");
+      r.onsuccess = () => ok(r.result);
+    });
+    const all = await Promise.all(
+      ["rows", "pending"].map(
+        (s) => new Promise<{ data: ArrayBuffer }[]>((ok) => {
+          const r = db.transaction(s).objectStore(s).getAll();
+          r.onsuccess = () => ok(r.result);
+        }),
+      ),
+    );
+    db.close();
+    return all.flat().map((v) => new TextDecoder().decode(v.data));
+  });
+  expect(stored.length).toBeGreaterThan(0);
+  expect(stored.join()).not.toContain("Secret");
+
+  await page.reload();
+  await expect(page.getByText("Secret appointment")).toHaveCount(0);
+  await page.getByLabel("Code").fill("wrong-code");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("That code isn’t right.")).toBeVisible();
+  await page.getByLabel("Code").fill(CODE);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("button", { name: /Secret appointment/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("connecting explains what went wrong, and refuses a public repository", async ({ browser }) => {
+  const github = new FakeGitHub();
+  const { page } = await newDevice(browser, github);
+  await connect(page, github, "bad-key");
+  await expect(page.getByText(/doesn’t recognize that key/)).toBeVisible();
+  github.isPrivate = false;
+  await page.getByLabel("Key").fill(github.token);
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByText(/That repository is public/)).toBeVisible();
+  expect(github.head).toBeNull();
+});
+
+test("two devices share data, survive being offline, and ask about clashes", async ({ browser }) => {
+  const github = new FakeGitHub();
+  const phone = await newDevice(browser, github, PHONE);
+  await addEvent(phone.page, "Dentist");
+  await connect(phone.page, github);
+  await saved(phone.page);
+  const laptop = await newDevice(browser, github);
+  await connect(laptop.page, github);
+  await expect(laptop.page.getByRole("button", { name: /Dentist/ })).toBeVisible();
+
+  const rename = async (page: Page, name: string) => {
+    await page.getByRole("button", { name: /Dentist/ }).click();
+    await page.getByLabel("Name").fill(name);
+    await page.getByRole("button", { name: "Save" }).click();
+  };
+  github.online = false;
+  await rename(laptop.page, "Dentist at Oak St");
+  await expect(laptop.page.getByText(/1 change saved here, waiting to sync/)).toBeVisible({ timeout: 10_000 });
+  github.online = true;
+  await rename(phone.page, "Dentist with Sam");
+  await expect.poll(() => github.rows("events")[0]?.title, { timeout: 10_000 }).toBe("Dentist with Sam");
+
+  await laptop.page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(laptop.page.getByRole("heading", { name: "Changed in two places" })).toBeVisible({ timeout: 10_000 });
+  await laptop.page.getByRole("button", { name: "Keep this device’s" }).click();
+  await expect.poll(() => github.rows("events")[0].title, { timeout: 10_000 }).toBe("Dentist at Oak St");
+  expect([...phone.errors, ...laptop.errors]).toEqual([]);
+});
+
+test("Sunday Reset turns choices into a week, and only when confirmed", async ({ browser }) => {
+  const github = new FakeGitHub();
+  const { page, errors } = await newDevice(browser, github);
+  const open = (name: string) => page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name }).click();
+
+  await open("Monthly Goals");
+  await page.getByRole("button", { name: "The year" }).click();
+  await page.getByLabel("Add an area").fill("Fitness");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Fitness Describe/ }).click();
+  await page.getByLabel("Milestone for January 2027").fill("Walk every weekday");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "This month" }).click();
+  await page.getByRole("button", { name: "Add a goal" }).click();
+  await page.getByLabel("What’s the goal?").fill("Move daily");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Move daily Fitness Active/ }).click();
+  await page.getByLabel("Add a habit").fill("Morning walk");
+  await page.keyboard.press("Enter");
+  await page.goBack();
+
+  await open("Fitness Coach");
+  await page.getByLabel("Add a workout").fill("Easy run");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await open("Sunday Reset");
+  await expect(page.getByRole("button", { name: /Next week, Jan 4/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^Morning walk/ }).click();
+  const habitDays = page.getByRole("group", { name: "Days for Morning walk" });
+  await habitDays.getByRole("button", { name: "Mon" }).click();
+  await page.getByLabel("Mon", { exact: true }).fill("06:00");
+  await habitDays.getByRole("button", { name: "Wed" }).click();
+  await expect(page.getByText("Mon, Wed 6:00 AM")).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+
+  await expect(page.getByText("Walk every weekday")).toBeVisible();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByRole("button", { name: "Approve Easy run" }).click();
+  await expect(page.getByText("Nothing is waiting for your approval.")).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+
+  await page.getByRole("button", { name: /^Easy run/ }).click();
+  await page.getByRole("group", { name: "Day for Easy run" }).getByRole("button", { name: "Mon" }).click();
+  await page.getByLabel("Mon", { exact: true }).fill("06:10");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText(/Morning walk \(6:00 AM\) overlaps Easy run \(6:10 AM\)/)).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText("2 habit blocks and 1 workout for Jan 4 – Jan 10.")).toBeVisible();
+  await page.getByRole("button", { name: "Save as draft" }).click();
+
+  await page.getByRole("button", { name: "Next week" }).click();
+  const planner = page.getByRole("region", { name: "Weekly planner" });
+  await expect(planner.getByRole("checkbox")).toHaveCount(0);
+
+  await open("Sunday Reset");
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm week" }).click();
+  await expect(planner.getByRole("checkbox")).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Simplify my week" }).click();
+  await expect(page.getByText(/Overlaps/)).toBeVisible();
+  await page.getByRole("button", { name: /Take 1 thing off/ }).click();
+  await expect(planner.getByRole("checkbox")).toHaveCount(2);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(planner.getByRole("checkbox")).toHaveCount(3);
+  expect(errors).toEqual([]);
+});
+
+test("events can be added from a cell, dragged and finished", async ({ browser }) => {
+  const { page, errors } = await newDevice(browser, new FakeGitHub());
+  await page.getByRole("button", { name: "Next week" }).click();
+  const cell = (hour: string, day: string) => page.getByLabel(`Add at ${hour}, ${day}`);
+  await cell("10:00 AM", "Tuesday, January 5").click();
+  await page.getByLabel("Name").fill("Haircut");
+  await page.getByRole("button", { name: "Save" }).click();
+  const block = page.getByRole("button", { name: /^Haircut/ });
+  await expect(block).toContainText("10:00 AM – 11:00 AM");
+
+  const from = (await block.boundingBox())!;
+  const to = (await cell("12:00 PM", "Thursday, January 7").boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y + 5, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole("group", { name: "Thursday, January 7" }).getByRole("button", { name: /^Haircut/ })).toContainText("12:00 PM – 1:00 PM");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("checkbox", { name: "Haircut done" }).check();
+  await page.reload();
+  await page.getByLabel("Code").fill(CODE);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Next week" }).click();
+  await expect(page.getByRole("checkbox", { name: "Haircut done" })).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test("daily check-in counts toward the month, and typing is never lost", async ({ browser }) => {
+  const github = new FakeGitHub();
+  const { page, errors } = await newDevice(browser, github, PHONE);
+  await connect(page, github);
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Add 20 oz" }).click();
+  await page.getByLabel("Steps").fill("8,250");
+  await page.getByLabel("Food logged").check();
+  await expect(page.getByText("100%")).toBeVisible();
+  await page.getByRole("button", { name: /^Monthly review/ }).click();
+  await page.getByLabel("What went well?").pressSequentially("Kept it simple");
+  await page.getByRole("button", { name: /^Monthly review/ }).click();
+  await expect.poll(() => github.rows("monthly_reviews")[0]?.went_well, { timeout: 10_000 }).toBe("Kept it simple");
+  expect(github.rows("daily_logs")[0]).toMatchObject({ date: "2027-01-03", water_oz: 100, steps: 8250, food_logged: true });
+  // Nothing should spill off the side of the phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+  expect(errors).toEqual([]);
+});
