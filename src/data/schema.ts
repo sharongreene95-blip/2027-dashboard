@@ -14,6 +14,37 @@ export type GoalPart = "outcome" | "habits" | "progress" | "measurements" | "que
 export type GoalStatus = "active" | "paused" | "complete";
 export type Category = "personal" | "family" | "other" | "habit" | "workout";
 
+export type TrackItem = "weight" | "recovery" | "pain" | "period" | "photos";
+
+export type Focus =
+  | "weight_loss"
+  | "strength"
+  | "conditioning"
+  | "hyrox"
+  | "health"
+  | "composition"
+  | "consistency";
+export type Place = "home" | "gym" | "crossfit";
+export type HomeGear = "dumbbells" | "bands" | "walking_pad";
+export type Level = "new" | "some" | "experienced";
+export type Limit = "knees" | "back" | "shoulders" | "wrists" | "clinician";
+export type NutritionFocus = "none" | "regular_meals" | "protein" | "plants" | "food_log";
+
+/** What the coach needs to know. Carried from month to month until changed. */
+export interface CoachSetup {
+  places: Place[];
+  gear: HomeGear[];
+  /** Training days a week, including the weekly workouts in `keep`. */
+  days: number;
+  minutes: number;
+  level: Level;
+  limits: Limit[];
+  limit_note: string;
+  nutrition: NutritionFocus;
+  /** Ids of every-week workouts, such as classes, that the plan is built around. */
+  keep: string[];
+}
+
 export interface Measurement {
   id: string;
   label: string;
@@ -34,6 +65,7 @@ export interface Preferences extends Base {
   water_step_oz: number;
   steps_target: number;
   daily_items: DailyItem[];
+  track_items: TrackItem[];
 }
 export interface AnnualArea extends Base {
   year: number;
@@ -77,6 +109,45 @@ export interface Workout extends Base {
   gym_version: string;
   crossfit_version: string;
   status: "draft" | "approved";
+  /** The monthly plan that wrote it, or null when the person did. */
+  plan_id: string | null;
+}
+export interface TrainingPlan extends Base {
+  month: string;
+  focus: Focus;
+  setup: CoachSetup;
+  status: "draft" | "approved";
+  /** The coach's reasoning, one sentence each. */
+  notes: string[];
+}
+export interface WeeklyCheckIn extends Base {
+  week_start: string;
+  went_well: string;
+  difficult: string;
+  consistency: number | null;
+  energy: number | null;
+  recovery: number | null;
+  pain: string;
+  change_next: string;
+}
+/** Private measurements for one day. Never shown on the home screen. */
+export interface BodyLog extends Base {
+  date: string;
+  weight_lb: number;
+  recovery: number | null;
+  pain: string;
+  period: boolean;
+  /** Where the photo is on the phone. The photo itself is never stored. */
+  photo_note: string;
+}
+export type FeedbackReason = "too_hard" | "too_long" | "short_on_time" | "dislike";
+/** What the person told the coach. Later plans and suggestions take it into account. */
+export interface Feedback extends Base {
+  topic: "workout" | "goal" | "meal";
+  reason: FeedbackReason;
+  /** The movement, idea or meal it is about, or the workout's name. */
+  about: string;
+  date: string;
 }
 export interface WeeklyPlan extends Base {
   week_start: string;
@@ -130,6 +201,10 @@ export interface Tables {
   events: PlannerEvent;
   daily_logs: DailyLog;
   monthly_reviews: MonthlyReview;
+  training_plans: TrainingPlan;
+  check_ins: WeeklyCheckIn;
+  body_logs: BodyLog;
+  feedback: Feedback;
 }
 export type TableName = keyof Tables;
 export type Row = Tables[TableName];
@@ -147,6 +222,7 @@ export const BLANK: { [T in TableName]: Draft<T> } = {
     water_step_oz: 20,
     steps_target: 8000,
     daily_items: ["water", "steps", "food"],
+    track_items: ["weight", "recovery", "pain", "period", "photos"],
   },
   annual_areas: { year: 0, name: "", vision: "", sort: 0 },
   monthly_goals: {
@@ -173,6 +249,7 @@ export const BLANK: { [T in TableName]: Draft<T> } = {
     gym_version: "",
     crossfit_version: "",
     status: "draft",
+    plan_id: null,
   },
   weekly_plans: { week_start: "", status: "draft" },
   plan_items: {
@@ -198,6 +275,38 @@ export const BLANK: { [T in TableName]: Draft<T> } = {
   },
   daily_logs: { date: "", water_oz: 0, steps: 0, food_logged: false, energy: null, note: "" },
   monthly_reviews: { month: "", rating: null, went_well: "", change_next: "" },
+  training_plans: {
+    month: "",
+    focus: "health",
+    setup: {
+      places: ["home"],
+      gear: [],
+      days: 3,
+      minutes: 45,
+      level: "some",
+      limits: [],
+      limit_note: "",
+      nutrition: "none",
+      keep: [],
+    },
+    status: "draft",
+    notes: [],
+  },
+  check_ins: {
+    week_start: "",
+    went_well: "",
+    difficult: "",
+    consistency: null,
+    energy: null,
+    recovery: null,
+    pain: "",
+    change_next: "",
+  },
+  body_logs: { date: "", weight_lb: 0, recovery: null, pain: "", period: false, photo_note: "" },
+  feedback: { topic: "workout", reason: "dislike", about: "", date: "" },
 };
 
 export const TABLES = Object.keys(BLANK) as TableName[];
+
+/** Fills in fields that didn't exist when the row was saved. */
+export const complete = <R extends Row>(table: TableName, row: R): R => ({ ...BLANK[table], ...row });

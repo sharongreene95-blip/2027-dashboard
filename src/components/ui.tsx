@@ -48,19 +48,21 @@ export function Panel({
   );
 }
 
-/** One line that opens to show its details. Closed until chosen. */
+/** One line that opens to show its details. Closed until chosen, unless `startOpen`. */
 export function Disclosure({
   title,
   summary,
   tag,
+  startOpen = false,
   children,
 }: {
   title: string;
   summary?: React.ReactNode;
   tag?: React.ReactNode;
+  startOpen?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const region = useId();
   return (
     <section className="disclosure">
@@ -167,7 +169,7 @@ export function TextField({
   );
 }
 
-/** A whole-number box. Saves when it holds a number in range. */
+/** A number box. Saves when it holds a number in range. Whole numbers unless `decimals`. */
 export function NumberField({
   label,
   value,
@@ -175,6 +177,7 @@ export function NumberField({
   min = 0,
   max,
   suffix,
+  decimals = false,
 }: {
   label: string;
   value: number;
@@ -182,11 +185,14 @@ export function NumberField({
   min?: number;
   max: number;
   suffix?: string;
+  /** Allows one decimal place. */
+  decimals?: boolean;
 }) {
   const [text, setText] = useState<string | null>(null);
   const read = (typed: string) => {
     const number = Number(typed.replace(/,/g, ""));
-    return typed.trim() && Number.isInteger(number) && number >= min && number <= max
+    const allowed = Number.isInteger(decimals ? Math.round(number * 1000) / 100 : number);
+    return typed.trim() && allowed && number >= min && number <= max
       ? number
       : null;
   };
@@ -197,7 +203,7 @@ export function NumberField({
       <span className="with-suffix">
         <input
           type="text"
-          inputMode="numeric"
+          inputMode={decimals ? "decimal" : "numeric"}
           aria-invalid={invalid}
           value={text ?? (value ? value.toLocaleString("en-US") : "")}
           placeholder="0"
@@ -215,7 +221,7 @@ export function NumberField({
       </span>
       {invalid && (
         <small className="warn">
-          Enter a whole number from {min.toLocaleString("en-US")} to {max.toLocaleString("en-US")}.
+          Enter a {decimals ? "" : "whole "}number from {min.toLocaleString("en-US")} to {max.toLocaleString("en-US")}.
         </small>
       )}
     </label>
@@ -251,6 +257,41 @@ export function Choice<T extends string | number>({
             {o.label}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** Any number of choices out of a few. */
+export function ChoiceMany<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T[];
+  onChange: (value: T[]) => void;
+}) {
+  return (
+    <div className="field" role="group" aria-label={label}>
+      <span aria-hidden>{label}</span>
+      <div className="chips">
+        {options.map((o) => {
+          const on = value.includes(o.value);
+          return (
+            <button
+              key={o.value}
+              type="button"
+              className="chip"
+              aria-pressed={on}
+              onClick={() => onChange(on ? value.filter((v) => v !== o.value) : [...value, o.value])}
+            >
+              {o.label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

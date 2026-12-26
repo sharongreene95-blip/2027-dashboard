@@ -141,6 +141,7 @@ test("Sunday Reset turns choices into a week, and only when confirmed", async ({
   await page.goBack();
 
   await open("Fitness Coach");
+  await page.getByRole("button", { name: /^Your own workouts/ }).click();
   await page.getByLabel("Add a workout").fill("Easy run");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Close" }).click();
@@ -230,6 +231,69 @@ test("daily check-in counts toward the month, and typing is never lost", async (
   await expect.poll(() => github.rows("monthly_reviews")[0]?.went_well, { timeout: 10_000 }).toBe("Kept it simple");
   expect(github.rows("daily_logs")[0]).toMatchObject({ date: "2027-01-03", water_oz: 100, steps: 8250, food_logged: true });
   // Nothing should spill off the side of the phone.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+  expect(errors).toEqual([]);
+});
+
+test("the coach drafts a month, learns from feedback, and waits for approval", async ({ browser }) => {
+  const github = new FakeGitHub();
+  const { page, errors } = await newDevice(browser, github, PHONE);
+  await connect(page, github);
+  const open = (name: string) => page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name }).click();
+  const workouts = () => github.rows("workouts").filter((w) => !w.deleted);
+
+  await open("Fitness Coach");
+  await page.getByRole("button", { name: "Suggest fitness plan" }).click();
+  await page.getByRole("button", { name: "Strength", exact: true }).click();
+  await page.getByRole("button", { name: "Dumbbells" }).click();
+  await page.getByRole("button", { name: "Write my draft" }).click();
+  await expect(page.getByText("Approving puts nothing on your planner.", { exact: false })).toBeVisible();
+  await expect.poll(() => workouts().length, { timeout: 10_000 }).toBe(12);
+  expect(workouts().every((w) => w.status === "draft")).toBe(true);
+
+  await page.getByRole("button", { name: /^Jan 4/ }).click();
+  await page.getByRole("button", { name: /^Lower body strength/ }).click();
+  await page.getByRole("button", { name: "I dislike a movement" }).click();
+  await page.getByRole("group", { name: "Which movement?" }).getByRole("button", { name: "Dumbbell hip thrust" }).click();
+  await expect(page.getByText(/^Swapped Dumbbell hip thrust for/)).toBeVisible();
+  await page.getByRole("button", { name: "Use this" }).click();
+  await expect(page.getByLabel("Home version")).not.toHaveValue(/Dumbbell hip thrust/);
+  await page.getByRole("button", { name: "Approve plan" }).click();
+  await page.getByRole("button", { name: /^What I remember/ }).click();
+  await expect(page.getByText("Dumbbell hip thrust")).toBeVisible();
+
+  await page.getByRole("button", { name: "Check-in", exact: true }).click();
+  for (const [name, n] of [["How consistent were you?", "4"], ["Energy", "2"], ["Recovery", "2"]]) {
+    await page.getByRole("group", { name }).getByRole("button", { name: n }).click();
+  }
+  await expect(page.getByText(/drop one hard session/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Track", exact: true }).click();
+  await page.getByLabel("Weight").fill("150.5");
+  await page.getByLabel("Pain or limitations").fill("left knee");
+  await page.getByRole("dialog").getByRole("heading", { name: "Today" }).click();
+  await expect(page.getByText(/see a doctor or physical therapist. I can’t diagnose/)).toBeVisible();
+  await page.getByRole("button", { name: "Progress" }).click();
+  await page.getByRole("button", { name: "Weight", exact: true }).click();
+  await expect(page.locator(".chart-read")).toContainText("150.5");
+  await expect.poll(() => github.rows("body_logs")[0]?.weight_lb, { timeout: 10_000 }).toBe(150.5);
+
+  await page.getByRole("button", { name: "Close" }).click();
+  // Private measurements stay off the home screen, and nothing planned itself.
+  await expect(page.getByText("150.5")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Weekly planner" }).getByRole("checkbox")).toHaveCount(0);
+  await open("Sunday Reset");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText("Nothing is waiting for your approval.")).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Lower body strength/ })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Suggest next steps" }).click();
+  await page.getByRole("button", { name: "Low", exact: true }).click();
+  await page.getByRole("button", { name: "10 min", exact: true }).click();
+  await page.getByRole("button", { name: "Add to today" }).first().click();
+  await expect(page.getByText(/^Added at 5:/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
   expect(errors).toEqual([]);
 });

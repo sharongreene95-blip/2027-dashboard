@@ -21,6 +21,12 @@ Repeat steps 3 and 4 on each device. A key lasts up to a year; when it expires, 
 - **Two devices:** edits to different details are merged. If both changed the same detail, the app shows both versions and you choose.
 - **Backups:** every sync is a commit, so the data repository keeps its full history. You can also save and restore a file under **Preferences → Backup**.
 
+## How suggestions work
+
+The coach and every suggestion run on rules inside the app, in `src/lib`. No AI service is used and nothing is sent anywhere. Suggestions appear only when you press a button, ask at most three questions, and stay drafts until you approve them. **Fitness Coach → What I remember** lists the feedback they use, and any of it can be removed.
+
+The coach gives general fitness guidance, not medical advice.
+
 ## Work on the code
 
 Needs Node 22 or later.
@@ -37,6 +43,7 @@ npm run test:e2e    # browser tests against out/, with a stand-in for GitHub
 | --- | --- |
 | `src/features` | Screens, one folder per section |
 | `src/lib` | Planning rules with no screen or storage: dates, layout, Sunday Reset, score |
+| `src/lib/coach` | How the coach writes plans and answers feedback, and its movement library |
 | `src/data` | Tables, on-device storage, encryption and sync |
 | `src/components` | Shared controls |
 
@@ -45,6 +52,6 @@ npm run test:e2e    # browser tests against out/, with a stand-in for GitHub
 ## Phases
 
 - [x] **1.** Annual areas, monthly goals, weekly planner, Sunday Reset, daily check-in
-- [ ] **2.** Fitness Coach, weekly check-ins, progress history, suggestions
+- [x] **2.** Fitness Coach, weekly check-ins, progress history, suggestions
 - [ ] **3.** Meal planning, recipes, groceries
 - [ ] **4.** Read-only calendar import, home screen install, full offline start

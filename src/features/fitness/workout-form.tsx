@@ -1,16 +1,24 @@
 "use client";
 
 import { Choice, ConfirmButton, NumberField, TextField } from "@/components/ui";
+import { updateWorkout } from "@/data/actions";
 import { useDashboard } from "@/data/provider";
 import type { Workout } from "@/data/schema";
 import { weekLabel } from "@/lib/dates";
+import { WorkoutFeedback } from "./workout-feedback";
 
 export function WorkoutForm({ workout, week }: { workout: Workout; week: string }) {
   const { store } = useDashboard();
-  const save = (patch: Partial<Workout>) => store.update("workouts", workout.id, patch);
+  const save = (patch: Partial<Workout>) => updateWorkout(store, workout, patch);
   const only = workout.week_start ?? week;
   return (
     <>
+      <WorkoutFeedback
+        workout={workout}
+        onUse={({ duration_min, notes, home_version, gym_version, crossfit_version }) =>
+          save({ duration_min, notes, home_version, gym_version, crossfit_version })
+        }
+      />
       <TextField label="Name" required value={workout.title} onSave={(title) => save({ title: title.trim() })} />
       <NumberField label="Length" suffix="min" min={5} max={480} value={workout.duration_min} onSave={(duration_min) => save({ duration_min })} />
       <Choice

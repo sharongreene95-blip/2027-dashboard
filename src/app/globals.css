@@ -13,6 +13,7 @@
   --peach: #f5e3d7;
   --yellow: #f3ecd0;
   --warn: #8a4b2d;
+  --chart: #5c9450;
   --radius: 10px;
   --serif: ui-serif, "New York", Georgia, serif;
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -109,6 +110,27 @@ legend { padding: 0; font-size: 0.88rem; color: var(--soft); }
 .disclosure-body { padding: 0.2rem 0 1.2rem; }
 .chevron { flex: none; color: var(--soft); transition: transform 0.15s; }
 .chevron[data-open="true"] { transform: rotate(180deg); }
+
+.suggest { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 1rem; }
+.idea { display: grid; gap: 0.4rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
+.idea:first-child { border-top: 0; padding-top: 0; }
+.coach { background: var(--sage); border-radius: var(--radius); padding: 0.8rem 1rem; }
+
+.chart { margin: 0; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart text { font-size: 11px; fill: var(--soft); }
+.chart-read { min-height: 1.6rem; color: var(--soft); font-size: 0.92rem; }
+.chart-read strong { color: var(--ink); font-size: 1.15rem; margin-right: 0.3rem; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-cross { stroke: var(--line-strong); stroke-width: 1; }
+.chart-bar { fill: var(--chart); opacity: 0.75; }
+.chart-bar[data-active="true"] { opacity: 1; }
+.chart-line { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--chart); stroke: var(--card); stroke-width: 2; }
+.chart details { margin-top: 0.4rem; font-size: 0.88rem; color: var(--soft); }
+.chart table { border-collapse: collapse; margin-top: 0.4rem; }
+.chart th { font-weight: 400; text-align: left; padding: 0.15rem 1.5rem 0.15rem 0; }
+.chart td { color: var(--ink); text-align: right; }
 
 /* Home */
 

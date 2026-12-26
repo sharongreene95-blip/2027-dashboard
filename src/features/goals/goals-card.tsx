@@ -3,6 +3,7 @@
 import { Bar, Disclosure, Tag } from "@/components/ui";
 import { useDashboard } from "@/data/provider";
 import type { MonthlyGoal } from "@/data/schema";
+import { NextSteps } from "../suggest/next-steps";
 import { addMonths, monthName, monthOf } from "@/lib/dates";
 
 export const goalsOf = (goals: MonthlyGoal[], month: string) =>
@@ -38,6 +39,9 @@ export function GoalsCard({ onOpen }: { onOpen: () => void }) {
           </Disclosure>
         );
       })}
+      <div>
+        <NextSteps />
+      </div>
     </section>
   );
 }

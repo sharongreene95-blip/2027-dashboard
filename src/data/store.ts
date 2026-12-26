@@ -1,7 +1,7 @@
 import { newId } from "@/lib/ids";
 import { type LocalDb, type Pending, rowKey, type Synced, type Write } from "./local-db";
 import { fileFor, type Files, type Remote, RemoteError, type RemoteState, tableOf } from "./remote";
-import { BLANK, type Draft, type Patch, type Row, TABLES, type TableName, type Tables } from "./schema";
+import { BLANK, complete, type Draft, type Patch, type Row, TABLES, type TableName, type Tables } from "./schema";
 
 /** `local`: syncing isn't set up. `waiting`: will retry. `signed-out`: the key stopped working. */
 export type SyncState = "local" | "saved" | "syncing" | "waiting" | "signed-out";
@@ -123,8 +123,10 @@ export class Store {
     // An edit made during the read is newer than what was read.
     if (before !== this.writing) return this.load();
     this.rows = emptyRows();
-    for (const { table, row } of saved.rows) this.rows.get(table)?.set(row.id, row);
-    this.pending = new Map(saved.pending.map((p) => [p.key, p]));
+    for (const { table, row } of saved.rows) this.rows.get(table)?.set(row.id, complete(table, row));
+    this.pending = new Map(
+      saved.pending.map((p) => [p.key, { ...p, server: p.server && complete(p.table, p.server) }]),
+    );
     this.synced = saved.synced ?? { revision: null, hashes: {} };
     this.publish(TABLES);
   }
@@ -234,7 +236,8 @@ export class Store {
     const pending: Pending[] = [];
     const removePending: string[] = [];
     for (const file of files) {
-      for (const theirs of file.rows) {
+      for (const saved of file.rows) {
+        const theirs = complete(file.table, saved);
         const key = rowKey(file.table, theirs.id);
         const entry = this.pending.get(key);
         const known = entry ? entry.server : this.find(file.table, theirs.id);

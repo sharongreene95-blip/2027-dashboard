@@ -1,10 +1,13 @@
+import { type PlanRequest, soundsEasy, writePlan } from "@/lib/coach/plan";
 import { weekStart } from "@/lib/dates";
 import { stableId } from "@/lib/ids";
 import { commitments, isReady } from "@/lib/reset";
 import type {
   AnnualArea,
+  BodyLog,
   DailyLog,
   Draft,
+  Feedback,
   Habit,
   MonthlyGoal,
   MonthlyReview,
@@ -12,6 +15,8 @@ import type {
   PlanItem,
   PlannerEvent,
   Preferences,
+  TrainingPlan,
+  WeeklyCheckIn,
   WeeklyPlan,
   Workout,
 } from "./schema";
@@ -39,6 +44,25 @@ export function saveMonthlyReview(
   patch: Partial<Draft<"monthly_reviews">>,
 ): MonthlyReview {
   return store.insert("monthly_reviews", { ...patch, month }, stableId("monthly_review", month));
+}
+
+export function saveBodyLog(store: Store, date: string, patch: Partial<Draft<"body_logs">>): BodyLog {
+  return store.insert("body_logs", { ...patch, date }, stableId("body_log", date));
+}
+
+export function saveCheckIn(
+  store: Store,
+  week: string,
+  patch: Partial<Draft<"check_ins">>,
+): WeeklyCheckIn {
+  return store.insert("check_ins", { ...patch, week_start: week }, stableId("check_in", week));
+}
+
+/** Remembers something the person said, for later plans and suggestions. */
+export function saveFeedback(store: Store, feedback: Draft<"feedback">): Feedback {
+  // Telling the coach the same thing twice in a day counts once.
+  const { topic, reason, about, date } = feedback;
+  return store.insert("feedback", feedback, stableId("feedback", topic, reason, about.toLowerCase(), date));
 }
 
 export function addArea(store: Store, year: number, name: string, sort: number): AnnualArea {
@@ -134,6 +158,17 @@ export function updateItem(store: Store, item: PlanItem, patch: Partial<Draft<"p
   store.update("plan_items", item.id, patch);
 }
 
+/** Edits a workout. Weeks still being planned follow along; confirmed ones stay as they are. */
+export function updateWorkout(store: Store, workout: Workout, patch: Partial<Draft<"workouts">>) {
+  store.update("workouts", workout.id, patch);
+  const { title, duration_min } = { ...workout, ...patch };
+  for (const item of store.getSnapshot().tables.plan_items) {
+    if (item.workout_id !== workout.id) continue;
+    if (store.find("weekly_plans", item.plan_id)?.status === "confirmed") continue;
+    store.update("plan_items", item.id, { title, duration_min });
+  }
+}
+
 /** "Not this week" for a workout. */
 export function skipWorkout(store: Store, week: string, workout: Workout) {
   const item = chooseItem(store, week, { kind: "workout", workout }, week, null);
@@ -210,4 +245,54 @@ export function removeGoal(store: Store, goal: MonthlyGoal) {
     if (habit.goal_id === goal.id) store.remove("habits", habit.id);
   }
   store.remove("monthly_goals", goal.id);
+}
+
+// Fitness Coach
+
+/**
+ * Writes, or rewrites, a month's plan as a draft. Weeks before `from` are left as
+ * they were. Nothing is offered in Sunday Reset as approved until `approvePlan`.
+ */
+export function draftPlan(store: Store, request: Omit<PlanRequest, "feedback" | "checkIns" | "hardKept">): TrainingPlan {
+  const { month, from, focus, setup } = request;
+  const { feedback, check_ins, workouts } = store.getSnapshot().tables;
+  const hardKept = workouts.filter((w) => setup.keep.includes(w.id) && !soundsEasy(w.title)).length;
+  const written = writePlan({ ...request, hardKept, feedback, checkIns: check_ins });
+  const plan = store.insert(
+    "training_plans",
+    { month, focus, setup, notes: written.notes, status: "draft" },
+    stableId("training_plan", month),
+  );
+  const slots = new Map<string, number>();
+  const kept = new Set<string>();
+  for (const workout of written.workouts) {
+    const slot = slots.get(workout.week_start) ?? 0;
+    slots.set(workout.week_start, slot + 1);
+    const id = stableId("plan_workout", plan.id, workout.week_start, String(slot));
+    store.insert("workouts", { ...workout, status: "draft", plan_id: plan.id }, id);
+    kept.add(id);
+  }
+  for (const old of workouts) {
+    if (old.plan_id === plan.id && old.week_start! >= from && !kept.has(old.id)) {
+      store.remove("workouts", old.id);
+    }
+  }
+  return plan;
+}
+
+const workoutsOf = (store: Store, plan: TrainingPlan) =>
+  store.getSnapshot().tables.workouts.filter((w) => w.plan_id === plan.id);
+
+/** Makes the plan's workouts available in Sunday Reset. Days are still chosen there. */
+export function approvePlan(store: Store, plan: TrainingPlan) {
+  for (const workout of workoutsOf(store, plan)) store.update("workouts", workout.id, { status: "approved" });
+  store.update("training_plans", plan.id, { status: "approved" });
+}
+
+/** Removes a plan and its workouts from `from` on. Blocks on the planner stay. */
+export function removePlan(store: Store, plan: TrainingPlan, from: string) {
+  for (const workout of workoutsOf(store, plan)) {
+    if (workout.week_start! >= from) store.remove("workouts", workout.id);
+  }
+  store.remove("training_plans", plan.id);
 }

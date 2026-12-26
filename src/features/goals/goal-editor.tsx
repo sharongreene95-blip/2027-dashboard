@@ -5,6 +5,7 @@ import { removeGoal } from "@/data/actions";
 import { useDashboard } from "@/data/provider";
 import type { GoalPart, MonthlyGoal } from "@/data/schema";
 import { newId } from "@/lib/ids";
+import { GoalSteps } from "../suggest/goal-steps";
 
 const PARTS: { value: GoalPart; label: string }[] = [
   { value: "outcome", label: "Outcome" },
@@ -108,6 +109,9 @@ export function GoalEditor({ goal }: { goal: MonthlyGoal }) {
       {has("details") && (
         <TextField label="Other details" multiline value={goal.details} onSave={(details) => save({ details })} />
       )}
+      <div>
+        <GoalSteps goal={goal} />
+      </div>
       <Disclosure title="Choose what this goal includes">
         <div className="chips">
           {PARTS.map(({ value, label }) => (

@@ -8,6 +8,7 @@ import { useDashboard } from "@/data/provider";
 import type { Category, PlannerEvent } from "@/data/schema";
 import { fromTimeInput, timeLabel, toTimeInput } from "@/lib/dates";
 import { WorkoutDetails } from "../fitness/workout-details";
+import { WorkoutFeedback } from "../fitness/workout-feedback";
 
 export type EditorTarget = PlannerEvent | { date: string; start_min: number };
 
@@ -90,7 +91,19 @@ export function EventEditor({ target, onClose }: { target: EditorTarget; onClose
             Move to after bedtime ({timeLabel(prefs.evening_min)})
           </button>
         )}
-        {workout && <WorkoutDetails workout={workout} />}
+        {workout && (
+          <>
+            <WorkoutDetails workout={workout} />
+            <WorkoutFeedback
+              workout={{ ...workout, duration_min: duration }}
+              // Changes this day only. The workout itself stays as written.
+              onUse={(adjusted) => {
+                setDuration(adjusted.duration_min);
+                setNotes((old) => [adjusted.change, old].filter(Boolean).join("\n"));
+              }}
+            />
+          </>
+        )}
         <label className="field">
           <span>Notes</span>
           <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
