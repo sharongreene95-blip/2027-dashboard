@@ -113,6 +113,7 @@ legend { padding: 0; font-size: 0.88rem; color: var(--soft); }
 
 .suggest { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 1rem; }
 .idea { display: grid; gap: 0.4rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
+.idea summary small { padding-left: 1.05rem; }
 .idea:first-child { border-top: 0; padding-top: 0; }
 .coach { background: var(--sage); border-radius: var(--radius); padding: 0.8rem 1rem; }
 
@@ -140,7 +141,6 @@ legend { padding: 0; font-size: 0.88rem; color: var(--soft); }
 .cards { display: grid; gap: 1rem; min-width: 0; }
 .card, .planner { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; min-width: 0; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.line-card { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .water { display: flex; gap: 0.5rem; align-items: center; }
 .water > span { flex: 1; }
 

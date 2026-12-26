@@ -15,6 +15,7 @@ const SAY = {
   shorter: "Make this shorter",
   aroundKids: "Work around my kids",
   cheaper: "Make this cheaper",
+  quick: "I only have 20 minutes",
 } as const;
 export type Say = keyof typeof SAY;
 

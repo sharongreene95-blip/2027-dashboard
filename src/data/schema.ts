@@ -45,6 +45,20 @@ export interface CoachSetup {
   keep: string[];
 }
 
+export type MealKind = "breakfast" | "lunch" | "dinner" | "snack";
+export type MealTag = "kids" | "cheap" | "protein" | "meatless" | "prep";
+export interface PlannedMeal {
+  id: string;
+  title: string;
+  kind: MealKind;
+  /** A saved recipe's id, a starter idea's id, or null for just a name. */
+  recipe_id: string | null;
+  /** Leftovers from another meal in the plan, so there is nothing to buy. */
+  leftovers: boolean;
+  /** A day of the week it is for, or null for any day. Meals never have a time. */
+  date: string | null;
+}
+
 export interface Measurement {
   id: string;
   label: string;
@@ -66,6 +80,14 @@ export interface Preferences extends Base {
   steps_target: number;
   daily_items: DailyItem[];
   track_items: TrackItem[];
+  meal_people: number;
+  /** Foods to leave out of meal ideas. */
+  meal_avoid: string[];
+  /** Cook double so a second meal is already made. */
+  meal_leftovers: boolean;
+  /** Favor food that can be made ahead. */
+  meal_prep: boolean;
+  meal_macros: boolean;
 }
 export interface AnnualArea extends Base {
   year: number;
@@ -140,6 +162,34 @@ export interface BodyLog extends Base {
   /** Where the photo is on the phone. The photo itself is never stored. */
   photo_note: string;
 }
+export interface Recipe extends Base {
+  title: string;
+  kind: MealKind;
+  servings: number;
+  minutes: number;
+  /** One per line, such as "2 cups rice". */
+  ingredients: string;
+  steps: string;
+  tags: MealTag[];
+  /** Per serving, as entered by the person. 0 means not entered. */
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+export interface MealPlan extends Base {
+  week_start: string;
+  /** Only approved meals are saved. Ideas stay on screen until then. */
+  meals: PlannedMeal[];
+}
+export interface GroceryItem extends Base {
+  name: string;
+  amount: string;
+  checked: boolean;
+}
+/** Food already in the house. */
+export interface PantryItem extends Base {
+  name: string;
+}
 export type FeedbackReason = "too_hard" | "too_long" | "short_on_time" | "dislike";
 /** What the person told the coach. Later plans and suggestions take it into account. */
 export interface Feedback extends Base {
@@ -205,6 +255,10 @@ export interface Tables {
   check_ins: WeeklyCheckIn;
   body_logs: BodyLog;
   feedback: Feedback;
+  recipes: Recipe;
+  meal_plans: MealPlan;
+  grocery_items: GroceryItem;
+  pantry_items: PantryItem;
 }
 export type TableName = keyof Tables;
 export type Row = Tables[TableName];
@@ -223,6 +277,11 @@ export const BLANK: { [T in TableName]: Draft<T> } = {
     steps_target: 8000,
     daily_items: ["water", "steps", "food"],
     track_items: ["weight", "recovery", "pain", "period", "photos"],
+    meal_people: 4,
+    meal_avoid: [],
+    meal_leftovers: false,
+    meal_prep: false,
+    meal_macros: false,
   },
   annual_areas: { year: 0, name: "", vision: "", sort: 0 },
   monthly_goals: {
@@ -304,6 +363,21 @@ export const BLANK: { [T in TableName]: Draft<T> } = {
   },
   body_logs: { date: "", weight_lb: 0, recovery: null, pain: "", period: false, photo_note: "" },
   feedback: { topic: "workout", reason: "dislike", about: "", date: "" },
+  recipes: {
+    title: "",
+    kind: "dinner",
+    servings: 4,
+    minutes: 30,
+    ingredients: "",
+    steps: "",
+    tags: [],
+    protein_g: 0,
+    carbs_g: 0,
+    fat_g: 0,
+  },
+  meal_plans: { week_start: "", meals: [] },
+  grocery_items: { name: "", amount: "", checked: false },
+  pantry_items: { name: "" },
 };
 
 export const TABLES = Object.keys(BLANK) as TableName[];

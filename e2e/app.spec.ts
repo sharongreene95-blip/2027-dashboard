@@ -297,3 +297,49 @@ test("the coach drafts a month, learns from feedback, and waits for approval", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
   expect(errors).toEqual([]);
 });
+
+test("meals become a grocery list, and never reach the planner", async ({ browser }) => {
+  const github = new FakeGitHub();
+  const { page, errors } = await newDevice(browser, github, PHONE);
+  await connect(page, github);
+  await expect(page.getByText("None planned.")).toBeVisible();
+  await page.getByRole("button", { name: "Open meals" }).click();
+
+  await page.getByRole("button", { name: "Setup", exact: true }).click();
+  await page.getByLabel("People eating").fill("2");
+  await page.getByRole("button", { name: /^Food at home/ }).click();
+  await page.getByLabel("Add something you have").fill("salsa");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Meals", exact: true }).click();
+  await page.getByRole("button", { name: /^This week/ }).click();
+  await page.getByRole("button", { name: "Suggest meals" }).click();
+  await page.getByRole("group", { name: "How many dinners do you need?" }).getByRole("button", { name: "3" }).click();
+  await page.getByRole("group", { name: "How many of those nights are busy?" }).getByRole("button", { name: "1" }).click();
+  await page.getByRole("button", { name: "Kids will eat it" }).click();
+  await expect(page.getByText("Nothing is planned until you approve it.", { exact: false })).toBeVisible();
+  const dislike = page.getByRole("button", { name: /^I don’t like this/ }).first();
+  const name = (await dislike.getAttribute("aria-label"))!.replace("I don’t like this: ", "");
+  await dislike.click();
+  await expect(page.getByRole("button", { name: `Swap ${name}` })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Swap/ })).toHaveCount(3);
+  expect(github.rows("meal_plans")).toEqual([]);
+  await page.getByRole("button", { name: "Approve these meals" }).click();
+  await expect.poll(() => (github.rows("meal_plans")[0]?.meals as unknown[])?.length, { timeout: 10_000 }).toBe(3);
+
+  await page.getByRole("button", { name: "Groceries", exact: true }).click();
+  await page.getByRole("button", { name: "Suggest grocery list" }).click();
+  await expect(page.getByText(/A draft for 2 people/)).toBeVisible();
+  await page.getByRole("button", { name: /^Add \d+ items/ }).click();
+  await page.getByLabel("Add an item").fill("2 cartons oat milk");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("oat milk 2 cartons").click();
+  await page.getByRole("button", { name: "Bought: move to food at home" }).click();
+  await expect.poll(() => github.rows("pantry_items").map((p) => p.name).sort(), { timeout: 10_000 }).toEqual(["oat milk", "salsa"]);
+
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("None planned.")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Weekly planner" }).getByRole("checkbox")).toHaveCount(0);
+  expect(github.rows("events")).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+  expect(errors).toEqual([]);
+});

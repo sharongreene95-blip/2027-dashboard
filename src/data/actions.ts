@@ -9,10 +9,12 @@ import type {
   Draft,
   Feedback,
   Habit,
+  MealPlan,
   MonthlyGoal,
   MonthlyReview,
   Patch,
   PlanItem,
+  PlannedMeal,
   PlannerEvent,
   Preferences,
   TrainingPlan,
@@ -63,6 +65,10 @@ export function saveFeedback(store: Store, feedback: Draft<"feedback">): Feedbac
   // Telling the coach the same thing twice in a day counts once.
   const { topic, reason, about, date } = feedback;
   return store.insert("feedback", feedback, stableId("feedback", topic, reason, about.toLowerCase(), date));
+}
+
+export function saveMeals(store: Store, week: string, meals: PlannedMeal[]): MealPlan {
+  return store.insert("meal_plans", { week_start: week, meals }, stableId("meal_plan", week));
 }
 
 export function addArea(store: Store, year: number, name: string, sort: number): AnnualArea {

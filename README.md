@@ -25,6 +25,8 @@ Repeat steps 3 and 4 on each device. A key lasts up to a year; when it expires, 
 
 The coach and every suggestion run on rules inside the app, in `src/lib`. No AI service is used and nothing is sent anywhere. Suggestions appear only when you press a button, ask at most three questions, and stay drafts until you approve them. **Fitness Coach → What I remember** lists the feedback they use, and any of it can be removed.
 
+Meals stay in their own section and never become calendar events. The app doesn’t connect to MyFitnessPal; a file import could be added later. Checking foods to avoid compares names only, so it is not an allergy check.
+
 The coach gives general fitness guidance, not medical advice.
 
 ## Work on the code
@@ -44,6 +46,7 @@ npm run test:e2e    # browser tests against out/, with a stand-in for GitHub
 | `src/features` | Screens, one folder per section |
 | `src/lib` | Planning rules with no screen or storage: dates, layout, Sunday Reset, score |
 | `src/lib/coach` | How the coach writes plans and answers feedback, and its movement library |
+| `src/lib/meals` | Meal ideas, starter meals and grocery math |
 | `src/data` | Tables, on-device storage, encryption and sync |
 | `src/components` | Shared controls |
 
@@ -53,5 +56,5 @@ npm run test:e2e    # browser tests against out/, with a stand-in for GitHub
 
 - [x] **1.** Annual areas, monthly goals, weekly planner, Sunday Reset, daily check-in
 - [x] **2.** Fitness Coach, weekly check-ins, progress history, suggestions
-- [ ] **3.** Meal planning, recipes, groceries
+- [x] **3.** Meal planning, recipes, groceries
 - [ ] **4.** Read-only calendar import, home screen install, full offline start

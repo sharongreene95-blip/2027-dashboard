@@ -15,7 +15,9 @@ const SAID: Record<FeedbackReason, string> = {
 /** Everything the coach remembers, so nothing is a mystery and all of it can be forgotten. */
 export function CoachMemory() {
   const { store, data } = useDashboard();
-  const all = [...data.feedback].sort((a, b) => b.date.localeCompare(a.date));
+  const all = data.feedback
+    .filter((f) => f.topic !== "meal")
+    .sort((a, b) => b.date.localeCompare(a.date));
   if (!all.length) return null;
   return (
     <Disclosure title="What I remember" summary={plural(all.length, "thing")}>

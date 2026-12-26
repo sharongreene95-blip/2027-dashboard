@@ -9,6 +9,8 @@ import { FitnessPanel } from "./fitness/fitness-panel";
 import { GoalsCard } from "./goals/goals-card";
 import { GoalsPanel } from "./goals/goals-panel";
 import { MonthScoreCard } from "./goals/month-score";
+import { MealsCard } from "./meals/meals-card";
+import { MealsPanel } from "./meals/meals-panel";
 import { Planner } from "./planner/planner";
 import { ResetPanel } from "./reset/reset-panel";
 import { ConnectForm } from "./settings/connect";
@@ -80,10 +82,7 @@ export function Dashboard() {
           )}
           <CheckIn />
           <GoalsCard onOpen={() => open("goals")} />
-          <section className="card line-card">
-            <h2>Meals this week</h2>
-            <p className="muted">None planned.</p>
-          </section>
+          <MealsCard onOpen={() => open("meals")} />
           <MonthScoreCard />
         </aside>
       </main>
@@ -98,12 +97,7 @@ export function Dashboard() {
           {section === "reset" && <ResetPanel onDone={close} />}
           {section === "goals" && <GoalsPanel />}
           {section === "fitness" && <FitnessPanel />}
-          {section === "meals" && (
-            <p>
-              No meals planned this week. Meal planning and grocery lists come in Phase 3, and they’ll
-              stay separate from your calendar.
-            </p>
-          )}
+          {section === "meals" && <MealsPanel />}
           {section === "preferences" && <PreferencesPanel />}
         </Panel>
       )}
